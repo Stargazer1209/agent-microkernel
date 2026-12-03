@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>西安5天4晚旅行地理图志（离线便携版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+  <style>
+    body { background-color: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; }
+    #map { width: 100%; height: 480px; border-radius: 12px; }
+    @media (min-width: 1024px) { #map { height: 600px; } }
+    .custom-div-icon { background: transparent; border: none; }
+    .pulse-ring {
+      border: 3px solid #38bdf8; border-radius: 50%; height: 44px; width: 44px;
+      position: absolute; left: -2px; top: -2px; animation: pulsate 2s ease-out infinite; opacity: 0; pointer-events: none;
+    }
+    @keyframes pulsate {
+      0% { transform: scale(0.6, 0.6); opacity: 0.8; }
+      50% { opacity: 1; }
+      100% { transform: scale(1.6, 1.6); opacity: 0; }
+    }
+    .leaflet-popup-content-wrapper { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 10px; }
+  </style>
+</head>
+<body class="p-3 sm:p-5">
+  <div class="max-w-7xl mx-auto space-y-4">
+    <header class="bg-slate-800 border border-slate-700 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="inline-block px-2 py-0.5 text-xs font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-1">
+          💾 离线单文件运行模式 (无需后端 / 本地已内嵌数据)
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold text-white tracking-tight">西安5天4晚旅行地理图志</h1>
+        <p class="text-xs text-slate-400 mt-1">全单元顺序连线 · 门票预约详析版</p>
+      </div>
+      <div id="unit-tabs" class="flex flex-wrap gap-1.5"></div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-8 bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+        <div id="map"></div>
+      </div>
+      <div class="lg:col-span-4 space-y-3">
+        <div id="info-card" class="bg-slate-800 border border-sky-500/40 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="info-badge" class="px-2 py-0.5 text-xs font-bold rounded bg-sky-500/20 text-sky-300">当前单元</span>
+            <span id="info-meta" class="text-xs text-slate-400"></span>
+          </div>
+          <h3 id="info-title" class="text-lg font-bold text-white"></h3>
+          <p id="info-desc" class="text-xs text-slate-300 leading-relaxed"></p>
+          <div id="info-detail" class="text-xs text-slate-300 space-y-1 mt-2 p-2.5 rounded-xl bg-slate-900 border border-slate-700"></div>
+        </div>
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4">
+          <h4 class="text-xs font-bold text-slate-400 mb-2">📌 行程地点速查</h4>
+          <div id="poi-list" class="space-y-1.5 text-xs max-h-[260px] overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="embedded-workspace-data">{
+  "version": "1.0.0",
+  "meta": {
+    "title": "西安5天4晚旅行地理图志",
+    "subtitle": "全单元顺序连线 · 门票预约详析版",
+    "updatedAt": "2026-09-10T00:02:07.139Z",
+    "activeUnitId": "ALL",
+    "activeTileLayer": "amap"
+  },
+  "settings": {
+    "amapApiKey": "",
+    "routingMode": "direct",
+    "defaultTileLayer": "amap"
+  },
+  "basecamp": {
+    "id": "hotel",
+    "name": "云和夜泊酒店 (西安钟鼓楼南门店)",
+    "badge": "🏨 住宿基准点",
+    "badgeColor": "bg-sky-500/20 text-sky-300 border border-sky-500/40",
+    "lat": 34.2442,
+    "lng": 108.9565,
+    "address": "碑林区文艺北路190号",
+    "distance": "中心原点 0km",
+    "ticket": "住宿设施",
+    "reservation": "已确认入住",
+    "senior": "配套电梯/长辈友好",
+    "desc": "地址：碑林区文艺北路190号。位于城墙东南角外侧生活区，紧邻地铁2/4号线与环城公园，去文昌门、南门步行可达，去小寨、大雁塔地铁直达。",
+    "evening": "周边老陕小馆众多，晚饭后在城墙环城公园散步极佳。",
+    "tips": "长辈友好型酒店，安静舒适，下午茶与夜宵服务周到。",
+    "icon": "🏨",
+    "color": "#0284c7",
+    "walkRadiusMeters": 1500
+  },
+  "units": {
+    "E": {
+      "id": "E",
+      "name": "抵陕初体验：家门口书院门 ➔ 南门迎宾",
+      "badge": "🚩 单元 E (第1天傍晚)",
+      "badgeColor": "bg-purple-500/20 text-purple-300 border border-purple-500/30",
+      "meta": "第1天下午 · 全程步行 · 【全部免费免预约】",
+      "desc": "抵店安顿后，步行进文昌门，漫步书院门古街挑选折扇字画，再到南门城脚吃迎宾陕菜，散步回酒店。",
+      "color": "#a855f7",
+      "style": {
+        "weight": 5,
+        "dashArray": "4 4",
+        "opacity": 0.9
+      },
+      "poiIds": [
+        "wenchang_gate",
+        "shuyuanmen",
+        "south_gate_e"
+      ],
+      "ticketInfo": [
+        "• 文昌门 / 书院门：开放式历史街区，【完全免费，无需预约】",
+        "• 永宁门城脚下：城外环城公园及街区，【完全免费，无需门票】（此单元不登城）",
+        "• 餐饮消费：醉长安或老字号陕菜，丰俭由人"
+      ],
+      "sequence": [
+        "① 云和夜泊酒店 (出发，步行几百米)",
+        "② 文昌门 (跨入明城墙内)",
+        "③ 书院门古文化街 (慢逛青石板老街、挑选折扇字画)",
+        "④ 永宁门 (南门城脚下吃地道迎宾陕菜)",
+        "⑤ 返回云和夜泊酒店 (步行几分钟回房休息)"
+      ],
+      "evening": "第一天舟车劳顿，纯家门口慢步，吃完热乎陕菜尽早回酒店泡脚休息。",
+      "tips": "全程无需掏一分钱门票，也不用出示预约码，随时抬脚就逛。"
+    },
+    "A": {
+      "id": "A",
+      "name": "大秦探秘：秦始皇陵（兵马俑 ➔ 丽山园）",
+      "badge": "🚩 单元 A (整天)",
+      "badgeColor": "bg-amber-500/20 text-amber-300 border border-amber-500/30",
+      "meta": "远郊临潼 · 【已预约购票成功 ✅】",
+      "desc": "一票通玩兵马俑一二三号坑与丽山园铜车马新馆，两园间乘免费摆渡车连接。",
+      "color": "#f59e0b",
+      "style": {
+        "weight": 4,
+        "dashArray": "8 4",
+        "opacity": 0.85
+      },
+      "poiIds": [
+        "bingmayong",
+        "lishanyuan"
+      ],
+      "ticketInfo": [
+        "• 兵马俑 + 丽山园：120元/人 【已完成预约购票 ✅】",
+        "• 丽山园电瓶车：15元/人 (现场自愿购买，强烈推荐为长辈购买，少走5公里)",
+        "• 官方讲解：现场或正规平台约穿工装讲解员，严防低价野导"
+      ],
+      "sequence": [
+        "① 云和夜泊酒店 (早晨专车出发)",
+        "② 秦始皇帝陵博物院 (兵马俑一/二/三号坑·官方讲解)",
+        "③ 丽山园 (免费摆渡车直达·坐电瓶车看铜车马新馆与封土堆)",
+        "④ 返回云和夜泊酒店 (专车直达回酒店休息)"
+      ],
+      "evening": "回酒店（文艺北路）吃便餐、洗热水澡、老妈泡脚休整，补充体力。",
+      "tips": "刷二代身份证入园，出行带好身份证原件。"
+    },
+    "B": {
+      "id": "B",
+      "name": "盛唐文脉：陕历博本馆 ➔ 大雁塔 ➔ 大唐不夜城",
+      "badge": "🚩 单元 B (整天)",
+      "badgeColor": "bg-rose-500/20 text-rose-300 border border-rose-500/30",
+      "meta": "中轴线南向 · 地铁直达 · 【大头已完成预约 ✅】",
+      "desc": "上午看陕历博国宝；下午大悦城4楼露台观大雁塔全景喝茶；傍晚顺路漫步大唐不夜城欣赏盛唐华灯。",
+      "color": "#f43f5e",
+      "style": {
+        "weight": 5,
+        "dashArray": "6 3",
+        "opacity": 0.9
+      },
+      "poiIds": [
+        "sx_museum",
+        "dayanta",
+        "buyecheng"
+      ],
+      "ticketInfo": [
+        "• 陕西历史博物馆本馆：免费 【已完成卡点抢票预约 ✅】",
+        "• 大慈恩寺(大雁塔寺内)：40元/人 (65周岁以上老人凭身份证免票；票源充足免抢票；如仅在大悦城4楼露台看全景则0元)",
+        "• 大唐不夜城：开放式盛唐步行街区，【完全免费，免预约】"
+      ],
+      "sequence": [
+        "① 云和夜泊酒店 (地铁2号线至小寨站)",
+        "② 陕西历史博物馆本馆 (华夏国宝殿堂·观赏精美唐代文物)",
+        "③ 大雁塔 & 大慈恩寺 (大悦城4楼露台观塔全景茶歇)",
+        "④ 大唐不夜城 (傍晚华灯初上，漫步感受大唐盛世)",
+        "⑤ 返回云和夜泊酒店 (地铁4号线大雁塔直达李家村站，仅10分钟)"
+      ],
+      "evening": "顺路夜游大唐不夜城，游毕乘坐地铁4号线直达李家村/和平门站（仅4站，10分钟）轻松回酒店。",
+      "tips": "大雁塔登塔要爬很陡木梯且另收25元，不建议长辈登塔，在寺院散步或大悦城露台看塔最轻松。"
+    },
+    "C": {
+      "id": "C",
+      "name": "西北城垣大穿越：广仁寺起 ➔ 西南城角 ➔ 永宁门",
+      "badge": "🚩 单元 C (整天)",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "meta": "西北向南大贯通 · 【广仁寺免费 · 城墙票充足随买】",
+      "desc": "以西北角藏传名刹广仁寺为起点，顺路经洒金桥小吃，西门登城漫步西南城角圆形台、含光门遗址、朱雀门天街，直达南门下城回家！",
+      "color": "#06b6d4",
+      "style": {
+        "weight": 6,
+        "opacity": 0.95
+      },
+      "poiIds": [
+        "guangren",
+        "food_streets",
+        "west_gate",
+        "sw_corner",
+        "hanguang_gate",
+        "zhuque_gate",
+        "south_gate_c"
+      ],
+      "ticketInfo": [
+        "• 广仁寺：【完全免费，无需预约】，开放时间 08:00-17:30 直接入寺",
+        "• 洒金桥/大皮院：美食街区，【完全免费，无需门票】",
+        "• 西安明城墙：54元/人 (65周岁及以上老人凭身份证免票！微信小程序随时买)",
+        "• 含光门遗址博物馆：【凭城墙门票免费进入，无需二次购票】"
+      ],
+      "sequence": [
+        "① 广仁寺 (起点！西北一路，西北唯一藏传佛刹红墙金顶祈福)",
+        "② 洒金桥 / 大皮院 (顺路向南，吃肉丸糊辣汤、蒸饺、热甑糕)",
+        "③ 安定门 (西门·由此登城墙，开启城垣景观漫步)",
+        "④ 西南城角 (唐代皇城唯一圆形角台，视野极开阔)",
+        "⑤ 含光门 (城墙腹中参观唐代皇城城门遗址博物馆·吹空调小憩)",
+        "⑥ 朱雀门 (俯瞰唐朝朱雀天街盛景)",
+        "⑦ 永宁门 (南门城楼，迎着落日大红灯笼下城墙)",
+        "⑧ 返回云和夜泊酒店 (步行几分钟直接回房休息)"
+      ],
+      "evening": "下城墙后在南门脚下享用晚餐，步行回酒店，老妈随时能躺下休息。",
+      "tips": "城墙门票当天在小程序现买即可，老妈带身份证直接在闸机刷证免票入园，方便快捷。"
+    },
+    "D": {
+      "id": "D",
+      "name": "生态休闲：兴庆宫公园湖畔慢散步",
+      "badge": "🚩 单元 D (大半天)",
+      "badgeColor": "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30",
+      "meta": "城市大绿肺 · 【完全免费 · 免预约】",
+      "desc": "专程前往沉香亭与兴庆湖畔，看垂柳湖水、看本地老人吹拉弹唱打太极，彻底从古建与展柜中解脱，享受纯粹的度假松弛感。",
+      "color": "#10b981",
+      "style": {
+        "weight": 5,
+        "dashArray": "5 5",
+        "opacity": 0.9
+      },
+      "poiIds": [
+        "xingqing_park"
+      ],
+      "ticketInfo": [
+        "• 兴庆宫公园：【完全免费开放，无需门票，无需预约】",
+        "• 开放时间：06:00 - 22:00 (21:30停止入园)",
+        "• 园内消费：游船、茶座按需消费，丰俭由人"
+      ],
+      "sequence": [
+        "① 云和夜泊酒店 (沿友谊东路打车8分钟即达)",
+        "② 兴庆宫公园 (免门票·漫步沉香亭、兴庆湖畔看黑天鹅与垂柳)",
+        "③ 返回云和夜泊酒店 (中午回酒店午休，晚上在周边品尝地道老陕陕菜)"
+      ],
+      "evening": "下午充分享受慢节奏午休或采买伴手礼，晚上在文艺路周边享用特色家常菜。",
+      "tips": "全园地势平坦、大树参天遮阴极好，体能消耗微乎其微，长辈极其喜爱。"
+    }
+  },
+  "pois": {
+    "wenchang_gate": {
+      "id": "wenchang_gate",
+      "unitId": "E",
+      "orderIndex": 1,
+      "step": "②",
+      "name": "文昌门 (跨入城垣)",
+      "badge": "🚪 单元E · 入城口",
+      "badgeColor": "bg-purple-500/20 text-purple-300 border border-purple-500/30",
+      "lat": 34.2512,
+      "lng": 108.9515,
+      "distance": "距酒店 ~0.8 km",
+      "ticket": "免费街区",
+      "reservation": "无需预约，直接通行",
+      "senior": "平地无障碍",
+      "desc": "明城墙文昌门，魁星楼所在地，从酒店步行几分钟即由此步入明城墙内街区。",
+      "evening": "直通书院门古文化街。",
+      "tips": "平缓路面，散步极佳。",
+      "icon": "🚪",
+      "color": "#a855f7"
+    },
+    "shuyuanmen": {
+      "id": "shuyuanmen",
+      "unitId": "E",
+      "orderIndex": 2,
+      "step": "③",
+      "name": "书院门古文化街",
+      "badge": "🏮 单元E · 古文化街",
+      "badgeColor": "bg-purple-500/20 text-purple-300 border border-purple-500/30",
+      "lat": 34.253,
+      "lng": 108.947,
+      "distance": "距酒店 ~1.1 km",
+      "ticket": "免费街区",
+      "reservation": "无需预约，直接漫步",
+      "senior": "青石平路，随时歇脚",
+      "desc": "关中书院所在地，青石板街两侧满是笔墨纸砚、扇画拓片小摊，墨香浓郁。",
+      "evening": "漫步挑折扇，顺路溜达至南门迎宾晚餐。",
+      "tips": "路面平缓，充满老西安文脉烟火。",
+      "icon": "🏮",
+      "color": "#9333ea"
+    },
+    "south_gate_e": {
+      "id": "south_gate_e",
+      "unitId": "E",
+      "orderIndex": 3,
+      "step": "④",
+      "name": "永宁门城脚 (迎宾晚餐)",
+      "badge": "🍲 单元E · 迎宾晚餐",
+      "badgeColor": "bg-purple-500/20 text-purple-300 border border-purple-500/30",
+      "lat": 34.2512,
+      "lng": 108.9425,
+      "distance": "距酒店 ~1.5 km",
+      "ticket": "免费开放（不登城）",
+      "reservation": "无需预约",
+      "senior": "城脚平地观景",
+      "desc": "南门城墙脚下，品尝地道陕菜（如醉长安），看城墙夜景亮灯，饭后散步回酒店。",
+      "evening": "第一天尽早回酒店泡脚休息。",
+      "tips": "不用登城，在城墙下感受雄伟气势即可。",
+      "icon": "🍲",
+      "color": "#7e22ce"
+    },
+    "bingmayong": {
+      "id": "bingmayong",
+      "unitId": "A",
+      "orderIndex": 1,
+      "step": "②",
+      "name": "秦始皇帝陵博物院 (兵马俑)",
+      "badge": "🏺 单元A · 兵马俑",
+      "badgeColor": "bg-amber-500/20 text-amber-300 border border-amber-500/30",
+      "lat": 34.3842,
+      "lng": 109.2785,
+      "distance": "距酒店 ~33.8 km",
+      "ticket": "门票120元 (两园通用)",
+      "reservation": "已完成预约购票 ✅",
+      "senior": "65岁以上免票(需预约凭证)",
+      "desc": "世界第八大奇迹，一/二/三号坑军阵雄伟。专车直达。",
+      "evening": "返回文艺北路酒店休息，晚餐吃清淡便餐，泡脚放松。",
+      "tips": "带身份证原件刷证入园，认准穿工装官方讲解员。",
+      "icon": "🏺",
+      "color": "#d97706"
+    },
+    "lishanyuan": {
+      "id": "lishanyuan",
+      "unitId": "A",
+      "orderIndex": 2,
+      "step": "③",
+      "name": "丽山园 (铜车马新馆+帝陵)",
+      "badge": "🐎 单元A · 丽山园",
+      "badgeColor": "bg-amber-500/20 text-amber-300 border border-amber-500/30",
+      "lat": 34.381,
+      "lng": 109.253,
+      "distance": "距兵马俑约 1.5 km (免费摆渡车)",
+      "ticket": "含在兵马俑门票中",
+      "reservation": "已包含在兵马俑票内 ✅",
+      "senior": "电瓶车15元/人推荐购买",
+      "desc": "秦始皇陵封土堆所在地，铜车马新馆馆藏青铜之冠，环境开阔幽静。",
+      "evening": "下午乘专车回城。",
+      "tips": "进门买15元观光电瓶车票，老妈全程轻松。",
+      "icon": "🐎",
+      "color": "#b45309"
+    },
+    "sx_museum": {
+      "id": "sx_museum",
+      "unitId": "B",
+      "orderIndex": 1,
+      "step": "②",
+      "name": "陕西历史博物馆 (本馆)",
+      "badge": "🏛️ 单元B · 陕历博",
+      "badgeColor": "bg-rose-500/20 text-rose-300 border border-rose-500/30",
+      "lat": 34.2252,
+      "lng": 108.954,
+      "distance": "距酒店 ~3.5 km",
+      "ticket": "基本陈列免费",
+      "reservation": "已抢票预约成功 ✅",
+      "senior": "刷二代身份证入馆",
+      "desc": "华夏宝库，馆藏170余万件国宝级文物，集中展示周秦汉唐辉煌历史。",
+      "evening": "游完后与大雁塔、大唐不夜城无缝衔接。",
+      "tips": "按预约时段前往，携带身份证原件核验。",
+      "icon": "🏛️",
+      "color": "#e11d48"
+    },
+    "dayanta": {
+      "id": "dayanta",
+      "unitId": "B",
+      "orderIndex": 2,
+      "step": "③",
+      "name": "大雁塔 (大慈恩寺/大悦城露台)",
+      "badge": "🗼 单元B · 大雁塔",
+      "badgeColor": "bg-rose-500/20 text-rose-300 border border-rose-500/30",
+      "lat": 34.2185,
+      "lng": 108.9642,
+      "distance": "距酒店 ~4.5 km",
+      "ticket": "进寺40元 / 登塔另收25元 (露台0元)",
+      "reservation": "无需抢票，微信/现场随买随进",
+      "senior": "65周岁以上凭身份证免寺院门票",
+      "desc": "唐代长安城标志性古建筑。如进大慈恩寺40元（65岁老人免票）；如在大悦城4楼露台观景喝茶则完全免费！",
+      "evening": "傍晚坐下茶歇，平视大雁塔全景拍照。",
+      "tips": "登塔楼梯陡峭且无电梯，不建议长辈登塔，露台观景最省体能。",
+      "icon": "🗼",
+      "color": "#be123c"
+    },
+    "buyecheng": {
+      "id": "buyecheng",
+      "unitId": "B",
+      "orderIndex": 3,
+      "step": "④",
+      "name": "大唐不夜城 (步行主街)",
+      "badge": "🏮 单元B · 不夜城",
+      "badgeColor": "bg-rose-500/20 text-rose-300 border border-rose-500/30",
+      "lat": 34.205,
+      "lng": 108.9642,
+      "distance": "距酒店 ~5.5 km (地铁4号线直达)",
+      "ticket": "完全免费开放街区",
+      "reservation": "无需预约，直接前往",
+      "senior": "路面平坦，多处长椅休息",
+      "desc": "开放式盛唐文化步行街区，夜间华灯璀璨，沉浸式互动表演密集。",
+      "evening": "傍晚漫步，直接坐地铁4号线返回李家村站（10分钟）回酒店。",
+      "tips": "全员免费免票，避开拥挤人群防走散。",
+      "icon": "🏮",
+      "color": "#fb7185"
+    },
+    "guangren": {
+      "id": "guangren",
+      "unitId": "C",
+      "orderIndex": 1,
+      "step": "①",
+      "name": "广仁寺 (西北唯一藏传佛寺)",
+      "badge": "🛕 单元C起点 · 广仁寺",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "lat": 34.2755,
+      "lng": 108.922,
+      "distance": "距酒店 ~4.2 km (打车起步价)",
+      "ticket": "完全免费",
+      "reservation": "免预约，直接入寺 (08:00-17:30)",
+      "senior": "平地无台阶，转经祈福",
+      "desc": "【单元C第一站】清康熙四十四年敕建，西北唯一的藏传佛教寺院。红墙金顶、八宝白塔、转经长廊，肃穆清幽。",
+      "evening": "由此开启一路向南城垣大贯通。",
+      "tips": "完全免门票！寺庙不大，平地漫步40分钟转经祈福，体能消耗极低。",
+      "icon": "🛕",
+      "color": "#0891b2"
+    },
+    "food_streets": {
+      "id": "food_streets",
+      "unitId": "C",
+      "orderIndex": 2,
+      "step": "②",
+      "name": "洒金桥 / 大皮院 (早市美食)",
+      "badge": "🍲 单元C第2站 · 洒金桥",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "lat": 34.2645,
+      "lng": 108.934,
+      "distance": "距广仁寺 ~1.5 km",
+      "ticket": "市井老街无门票",
+      "reservation": "无需预约",
+      "senior": "品尝热腾早餐小吃",
+      "desc": "【单元C第二站】由广仁寺顺路向南，吃肉丸糊辣汤、志亮蒸饺、热甑糕与蛋夹馍。",
+      "evening": "吃饱喝足，向西至西门登城。",
+      "tips": "避开商业化大街，品尝老巷地道味道。",
+      "icon": "🍲",
+      "color": "#06b6d4"
+    },
+    "west_gate": {
+      "id": "west_gate",
+      "unitId": "C",
+      "orderIndex": 3,
+      "step": "③",
+      "name": "安定门 (西门 · 登城起点)",
+      "badge": "🏯 单元C第3站 · 西门",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "lat": 34.2625,
+      "lng": 108.919,
+      "distance": "距洒金桥 ~1.2 km",
+      "ticket": "城墙门票54元/人",
+      "reservation": "小程序‘西安城墙’随买随用免抢票",
+      "senior": "65周岁以上凭身份证免票！",
+      "desc": "【单元C第三站】由此门登城墙开启城垣漫步。门票54元，65岁以上老人凭身份证原件免票，无需提前卡点抢票，当天随买随用。",
+      "evening": "由此开启高处落日漫步。",
+      "tips": "带身份证直接刷证入园，含光门遗址博物馆凭此票免费入内。",
+      "icon": "🏯",
+      "color": "#0e7490"
+    },
+    "sw_corner": {
+      "id": "sw_corner",
+      "unitId": "C",
+      "orderIndex": 4,
+      "step": "④",
+      "name": "西南城角 (唐皇城圆形角台)",
+      "badge": "🔄 单元C第4站 · 圆形角台",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "lat": 34.2512,
+      "lng": 108.919,
+      "distance": "城墙西段转角",
+      "ticket": "包含在城墙门票中",
+      "reservation": "凭城墙票游览",
+      "senior": "开阔平台，拍照歇脚",
+      "desc": "【单元C第四站】全城墙唯一的圆形角台（建在唐皇城圆形地基上），视野极为震撼独特。",
+      "evening": "稍作歇脚，在此向东顺着南城墙漫步。",
+      "tips": "辨识度极高，拍照极佳。",
+      "icon": "🔄",
+      "color": "#0284c7"
+    },
+    "hanguang_gate": {
+      "id": "hanguang_gate",
+      "unitId": "C",
+      "orderIndex": 5,
+      "step": "⑤",
+      "name": "含光门 (遗址博物馆·吹空调小憩)",
+      "badge": "🏛️ 单元C第5站 · 含光门",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "lat": 34.2512,
+      "lng": 108.931,
+      "distance": "城墙南段中途",
+      "ticket": "凭城墙票免费进馆",
+      "reservation": "无需额外预约",
+      "senior": "室内空调歇脚，有下城马道",
+      "desc": "【单元C第五站】城墙腹中内藏唐皇城门道遗址博物馆（凭城墙票免费进）。在室内吹空调小憩，看唐代城门过梁。",
+      "evening": "老妈若累了，此处有马道可随时提前下城打车回酒店！",
+      "tips": "体能安全阀门，进退自如。",
+      "icon": "🏛️",
+      "color": "#0369a1"
+    },
+    "zhuque_gate": {
+      "id": "zhuque_gate",
+      "unitId": "C",
+      "orderIndex": 6,
+      "step": "⑥",
+      "name": "朱雀门 (唐长安天街正门)",
+      "badge": "🚪 单元C第6站 · 朱雀门",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "lat": 34.2512,
+      "lng": 108.937,
+      "distance": "城墙南段",
+      "ticket": "包含在城墙门票中",
+      "reservation": "凭城墙票游览",
+      "senior": "漫步欣赏天街街景",
+      "desc": "【单元C第六站】俯瞰当年唐代“天街小雨润如酥”的朱雀大街中轴线。",
+      "evening": "向东走几百米即达终点南门。",
+      "tips": "视野开阔，古今交汇。",
+      "icon": "🚪",
+      "color": "#075985"
+    },
+    "south_gate_c": {
+      "id": "south_gate_c",
+      "unitId": "C",
+      "orderIndex": 7,
+      "step": "⑦",
+      "name": "永宁门 (南门城楼 · 下城回家)",
+      "badge": "🏁 单元C终点 · 南门下城",
+      "badgeColor": "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30",
+      "lat": 34.2512,
+      "lng": 108.9425,
+      "distance": "距酒店 ~1.5 km",
+      "ticket": "包含在城墙门票中",
+      "reservation": "南门出城",
+      "senior": "顺阶下楼即到家门口",
+      "desc": "【单元C终点站】迎着南门城楼落日与大红灯笼夜景下城墙，顺路吃晚餐，步行回文艺北路酒店！",
+      "evening": "圆满完成城西到城南的精彩大贯通，直接回家睡觉。",
+      "tips": "终点就在家门口，零回头路！",
+      "icon": "🏁",
+      "color": "#0c4a6e"
+    },
+    "xingqing_park": {
+      "id": "xingqing_park",
+      "unitId": "D",
+      "orderIndex": 1,
+      "step": "②",
+      "name": "兴庆宫公园 (沉香亭 & 兴庆湖)",
+      "badge": "🌳 单元D · 兴庆宫公园",
+      "badgeColor": "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30",
+      "lat": 34.2545,
+      "lng": 108.986,
+      "distance": "距酒店 ~2.5 km (打车8分钟)",
+      "ticket": "完全免费开放",
+      "reservation": "免预约，直接入园 (06:00-22:00)",
+      "senior": "全园平坦，大片绿荫长椅",
+      "desc": "唐代兴庆宫南内遗址。免门票，城市大绿肺。李白写诗的沉香亭、兴庆湖、垂柳依依、黑天鹅。",
+      "evening": "彻底跳出古建展柜思维，在湖畔慢散步吸氧，看本地老人吹拉弹唱，中午回酒店午休。",
+      "tips": "全园地势平坦、大树参天遮阴极好，体能消耗微乎其微，长辈极其喜爱。",
+      "icon": "🌳",
+      "color": "#10b981"
+    }
+  }
+}</script>
+
+  <script>
+    (function() {
+      const raw = document.getElementById('embedded-workspace-data').textContent;
+      const data = JSON.parse(raw);
+      const state = data;
+      let activeUnitId = 'ALL';
+      let map = null;
+      let markers = [];
+      let polylines = [];
+
+      // Initialize map
+      map = L.map('map', { center: [state.basecamp ? state.basecamp.lat : 34.2442, state.basecamp ? state.basecamp.lng : 108.9565], zoom: 12.5 });
+      L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+        subdomains: ['1', '2', '3', '4'], maxZoom: 18, minZoom: 4, attribution: '© AutoNavi'
+      }).addTo(map);
+
+      function renderTabs() {
+        const container = document.getElementById('unit-tabs');
+        const unitKeys = ['ALL', ...Object.keys(state.units)];
+        container.innerHTML = unitKeys.map(k => {
+          const u = state.units[k];
+          const label = k === 'ALL' ? '🌟 全览' : ('🚩 单元 ' + k);
+          const activeClass = (k === activeUnitId) ? 'bg-sky-600 text-white' : 'bg-slate-900 text-slate-300 hover:bg-slate-700';
+          return '<button onclick="switchUnit(\'' + k + '\')" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-700 ' + activeClass + '">' + label + '</button>';
+        }).join('');
+      }
+
+      function renderContent() {
+        renderTabs();
+        markers.forEach(m => map.removeLayer(m));
+        polylines.forEach(p => map.removeLayer(p));
+        markers = [];
+        polylines = [];
+
+        // Basecamp
+        if (state.basecamp) {
+          const b = state.basecamp;
+          const hotelIcon = L.divIcon({
+            className: 'custom-div-icon',
+            html: '<div style="position:relative; width:38px; height:38px; background:#0284c7; border:2px solid white; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 10px rgba(0,0,0,0.5);"><div class="pulse-ring"></div><span style="font-size:18px;">🏨</span></div>',
+            iconSize: [38, 38], iconAnchor: [19, 19]
+          });
+          const m = L.marker([b.lat, b.lng], { icon: hotelIcon }).addTo(map);
+          m.bindPopup('<b>' + b.name + '</b><br>' + b.address);
+          m.on('click', () => showDetail(b.name, '住宿原点 0km', b.desc, '🎟️ ' + b.ticket + '<br>📋 ' + b.reservation));
+          markers.push(m);
+        }
+
+        // POIs & Routes
+        const coords = [];
+        if (state.basecamp) coords.push([state.basecamp.lat, state.basecamp.lng]);
+
+        Object.keys(state.units).forEach(uid => {
+          const u = state.units[uid];
+          const isAct = (activeUnitId === 'ALL' || activeUnitId === uid);
+          const routeCoords = [];
+          if (state.basecamp) routeCoords.push([state.basecamp.lat, state.basecamp.lng]);
+
+          u.poiIds.forEach((pid, idx) => {
+            const p = state.pois[pid];
+            if (!p) return;
+            routeCoords.push([p.lat, p.lng]);
+            if (isAct) coords.push([p.lat, p.lng]);
+
+            const poiIcon = L.divIcon({
+              className: 'custom-div-icon',
+              html: '<div style="width:30px; height:30px; background:' + (p.color || u.color) + '; border:2px solid white; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold; font-size:12px; box-shadow:0 3px 8px rgba(0,0,0,0.4); opacity:' + (isAct ? 1 : 0.2) + ';">' + (p.step || (idx + 1)) + '</div>',
+              iconSize: [30, 30], iconAnchor: [15, 15]
+            });
+            const pm = L.marker([p.lat, p.lng], { icon: poiIcon, opacity: isAct ? 1 : 0.2 }).addTo(map);
+            pm.bindPopup('<b>' + p.name + '</b><br>' + (p.ticket || ''));
+            pm.on('click', () => showDetail(p.name, p.distance || '', p.desc || '', '🎟️ 门票：' + (p.ticket || '') + '<br>📋 预约：' + (p.reservation || '') + '<br>👵 优待：' + (p.senior || '')));
+            markers.push(pm);
+          });
+
+          if (state.basecamp && u.poiIds.length > 0) routeCoords.push([state.basecamp.lat, state.basecamp.lng]);
+
+          if (routeCoords.length >= 2) {
+            const poly = L.polyline(routeCoords, {
+              color: u.color || '#38bdf8', weight: isAct ? 5 : 2, opacity: isAct ? 0.9 : 0.08
+            }).addTo(map);
+            polylines.push(poly);
+
+            if (typeof L.polylineDecorator === 'function') {
+              try {
+                const dec = L.polylineDecorator(poly, {
+                  patterns: [{
+                    offset: 25, repeat: 60,
+                    symbol: L.Symbol.arrowHead({
+                      pixelSize: 8, polygon: false,
+                      pathOptions: { stroke: true, color: u.color || '#38bdf8', weight: 2, opacity: isAct ? 0.9 : 0.08 }
+                    })
+                  }]
+                }).addTo(map);
+                polylines.push(dec);
+              } catch (e) {}
+            }
+          }
+        });
+
+        // Ancient city wall perimeter
+        const wallRect = L.rectangle([[34.2512, 108.9190], [34.2745, 108.9660]], {
+          color: '#d97706', weight: 2, fillColor: '#f59e0b', fillOpacity: 0.06, dashArray: '6, 4'
+        }).addTo(map);
+        wallRect.bindTooltip('🧱 西安明城墙 (完整古城垣周界)');
+        polylines.push(wallRect);
+
+        // Basecamp comfortable living circle
+        if (state.basecamp) {
+          const b = state.basecamp;
+          const circle = L.circle([b.lat, b.lng], {
+            radius: b.walkRadiusMeters || 1500, color: '#0284c7', weight: 1.5, dashArray: '6, 6', fillColor: '#38bdf8', fillOpacity: 0.05
+          }).addTo(map);
+          circle.bindTooltip('★ ' + b.name + ' 核心舒适生活圈 1.5km');
+          polylines.push(circle);
+        }
+
+        if (coords.length > 0) {
+          map.fitBounds(coords, { padding: [50, 50] });
+        }
+
+        // Initialize info card
+        if (activeUnitId !== 'ALL' && state.units[activeUnitId]) {
+          const u = state.units[activeUnitId];
+          showDetail(u.name, u.meta || '', u.desc || '', (u.ticketInfo || []).join('<br>') + (u.evening ? '<br><br>🌙 晚间：' + u.evening : ''));
+        } else if (state.basecamp) {
+          const b = state.basecamp;
+          showDetail(b.name, '住宿原点 0km', b.desc, '🎟️ 门票：' + b.ticket + '<br>📋 预约：' + b.reservation + '<br>👵 适老：' + b.senior + (b.evening ? '<br>🌙 晚间：' + b.evening : ''));
+        }
+
+        // Sidebar List
+        const poiListEl = document.getElementById('poi-list');
+        const showPois = (activeUnitId === 'ALL') ? Object.values(state.pois) : (state.units[activeUnitId]?.poiIds.map(id => state.pois[id]).filter(Boolean) || []);
+        poiListEl.innerHTML = showPois.map(p => {
+          return '<div onclick="map.flyTo([' + p.lat + ',' + p.lng + '], 15)" class="p-2 rounded-xl bg-slate-900/80 border border-slate-700 flex items-center justify-between cursor-pointer hover:bg-slate-700">' +
+            '<div><div class="font-bold text-white text-xs">' + (p.step || '') + ' ' + p.name + '</div><div class="text-[10px] text-slate-400">' + (p.distance || '') + '</div></div>' +
+            '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">' + (p.ticket ? p.ticket.slice(0, 8) : '') + '</span>' +
+          '</div>';
+        }).join('');
+      }
+
+      function showDetail(title, meta, desc, detail) {
+        document.getElementById('info-title').textContent = title;
+        document.getElementById('info-meta').textContent = meta;
+        document.getElementById('info-desc').textContent = desc;
+        document.getElementById('info-detail').innerHTML = detail;
+      }
+
+      window.switchUnit = function(uid) {
+        activeUnitId = uid;
+        renderContent();
+      };
+
+      renderContent();
+    })();
+  </script>
+</body>
+</html>

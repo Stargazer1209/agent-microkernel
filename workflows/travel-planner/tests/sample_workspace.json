@@ -1,0 +1,93 @@
+{
+  "version": "1.0.0",
+  "meta": {
+    "title": "测试行程规划 - 西安古都探索",
+    "subtitle": "E2E自动化测试测试用例",
+    "updatedAt": "2026-09-09T14:30:00Z",
+    "activeUnitId": "ALL",
+    "activeTileLayer": "amap"
+  },
+  "settings": {
+    "routingMode": "direct",
+    "defaultTileLayer": "amap"
+  },
+  "basecamp": {
+    "id": "hotel",
+    "name": "云和夜泊酒店 (西安钟鼓楼南门店)",
+    "badge": "🏨 住宿基准点",
+    "lat": 34.2442,
+    "lng": 108.9565,
+    "address": "碑林区文艺北路190号",
+    "distance": "中心原点 0km",
+    "ticket": "住宿设施",
+    "reservation": "已确认入住",
+    "senior": "配套电梯/长辈友好",
+    "desc": "基准原点，南门步行可达",
+    "evening": "南门广场夜游",
+    "tips": "前台可寄存行李",
+    "icon": "🏨",
+    "color": "#0284c7"
+  },
+  "units": {
+    "E": {
+      "id": "E",
+      "name": "单元 E (慢热)",
+      "badge": "🚩 单元 E",
+      "themeColor": "#a855f7",
+      "poiIds": ["shuyuanmen", "southgate"]
+    },
+    "A": {
+      "id": "A",
+      "name": "单元 A (秦始皇陵)",
+      "badge": "🚩 单元 A",
+      "themeColor": "#f59e0b",
+      "poiIds": ["terracotta", "lishan"]
+    }
+  },
+  "pois": {
+    "shuyuanmen": {
+      "id": "shuyuanmen",
+      "unitId": "E",
+      "name": "书院门步行街",
+      "lat": 34.2541,
+      "lng": 108.9482,
+      "ticket": "免费开放",
+      "reservation": "无需预约",
+      "senior": "全平地/无障碍",
+      "icon": "🏮"
+    },
+    "southgate": {
+      "id": "southgate",
+      "unitId": "E",
+      "name": "永宁门(南门广场)",
+      "lat": 34.2510,
+      "lng": 108.9470,
+      "ticket": "广场免费/登城54元",
+      "reservation": "城墙需实名购票",
+      "senior": "65岁以上免票",
+      "icon": "🏯"
+    },
+    "terracotta": {
+      "id": "terracotta",
+      "unitId": "A",
+      "name": "秦始皇帝陵博物院(兵马俑)",
+      "lat": 34.3841,
+      "lng": 109.2785,
+      "ticket": "120元/人",
+      "reservation": "提前7天实名预约",
+      "senior": "65岁凭身份证免费",
+      "icon": "🏺"
+    },
+    "lishan": {
+      "id": "lishan",
+      "unitId": "A",
+      "name": "丽山园(秦陵遗址公园)",
+      "lat": 34.3792,
+      "lng": 109.2533,
+      "ticket": "含在兵马俑大门票内",
+      "reservation": "乘坐园区免费接驳车",
+      "senior": "可乘电瓶车参观",
+      "icon": "🌲"
+    }
+  }
+}

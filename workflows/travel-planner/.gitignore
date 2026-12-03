@@ -1,0 +1,5 @@
+
+# stress test artifacts (tests/stress_test_export.py)
+tests/_temp_generate_offline.mjs
+tests/stress_exported_offline.html
+tests/stress_canvas_runner.html

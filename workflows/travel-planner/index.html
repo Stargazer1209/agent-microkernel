@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>西安5天4晚旅行地理图志（全单元顺序连线·门票预约详析版）</title>
+
+  <!-- 样式引擎与外部核心库 (Zero-Build CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+  <style>
+    #map {
+      width: 100%;
+      height: 480px;
+      border-radius: 12px;
+      z-index: 1;
+    }
+    @media (min-width: 1024px) {
+      #map {
+        height: 650px;
+      }
+    }
+    .custom-div-icon {
+      background: transparent;
+      border: none;
+    }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+    .leaflet-popup-tip {
+      background: #0f172a;
+    }
+    .pulse-ring {
+      border: 3px solid #38bdf8;
+      border-radius: 50%;
+      height: 44px;
+      width: 44px;
+      position: absolute;
+      left: -2px;
+      top: -2px;
+      animation: pulsate 2s ease-out infinite;
+      opacity: 0;
+      pointer-events: none;
+    }
+    @keyframes pulsate {
+      0% { transform: scale(0.6, 0.6); opacity: 0.8; }
+      50% { opacity: 1; }
+      100% { transform: scale(1.6, 1.6); opacity: 0; }
+    }
+    .ticket-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 antialiased p-3 sm:p-5 font-sans min-h-screen">
+
+  <div class="max-w-7xl mx-auto space-y-4" id="planner-export-container">
+
+    <!-- 顶部主标题与操作导航 -->
+    <header class="bg-slate-800/90 backdrop-blur border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-2xl flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+            🎟️ 全点位门票与预约核验已就绪
+          </span>
+          <span class="text-xs text-slate-300">
+            核心票务状态：<strong class="text-emerald-400 font-semibold">兵马俑 + 陕历博 已完成购票预约 ✅</strong>
+          </span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold mt-1 text-white tracking-tight flex items-center gap-2">
+          🗺️ 西安5天4晚旅行地图（顺序连线 · 门票预约详析版）
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">
+          高德路网 / OSM 双底图 · 空间单元拓扑连线 · 本地优先 Local-First · 纯客户端零构建
+        </p>
+      </div>
+
+      <!-- 底图切换与导出操作组 -->
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <!-- 双底图切换药丸 -->
+        <div class="bg-slate-900/90 p-1 rounded-xl border border-slate-700 flex items-center gap-1 text-xs shadow-inner">
+          <span class="text-slate-400 pl-2 pr-1 text-[11px]">底图：</span>
+          <button id="btn-tile-amap" class="px-3 py-1.5 rounded-lg font-medium bg-sky-600 text-white transition shadow-sm">
+            高德路网 (免Key·极速中文)
+          </button>
+          <button id="btn-tile-osm" class="px-3 py-1.5 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition">
+            OpenStreetMap (开源)
+          </button>
+        </div>
+
+        <!-- 功能操作按钮 -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="btn-add-poi" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 shadow transition">
+            ➕ 添加地点
+          </button>
+          <button id="btn-settings" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 shadow transition">
+            ⚙️ 设置
+          </button>
+          <button id="btn-export-json" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 shadow transition">
+            📤 导出 JSON
+          </button>
+          <button id="btn-import-json" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 shadow transition">
+            📥 导入 JSON
+          </button>
+          <button id="btn-export-png" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1 shadow transition">
+            🖼️ 导出高清图
+          </button>
+          <button id="btn-export-offline-html" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 shadow transition">
+            💾 离线 HTML
+          </button>
+          <input type="file" id="input-file-import" class="hidden" accept=".json,application/json">
+          <button id="btn-reset-data" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-950/40 border border-slate-700 transition" title="重置回西安初始模板">
+            🔄 重置
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 单元筛选与视野控制栏 -->
+    <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 shadow-xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        
+        <!-- 单元切换按钮组 -->
+        <div class="flex items-center gap-2 flex-wrap" id="unit-tabs">
+          <span class="text-xs font-bold text-slate-300 flex items-center gap-1">
+            📅 行程单元切换：
+          </span>
+          <div class="flex items-center gap-1.5 flex-wrap" id="unit-buttons-container">
+            <button id="unit-btn-ALL" data-unit-btn="ALL" onclick="filterByUnit('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-sky-600 text-white shadow-sm border border-sky-500">
+              🌟 全览
+            </button>
+            <button id="unit-btn-E" data-unit-btn="E" onclick="filterByUnit('E')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition bg-slate-900 text-purple-300 hover:bg-slate-700 border border-purple-500/40">
+              🚩 单元 E (第1天傍晚)：书院门+南门迎宾【全免】
+            </button>
+            <button id="unit-btn-A" data-unit-btn="A" onclick="filterByUnit('A')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition bg-slate-900 text-amber-300 hover:bg-slate-700 border border-amber-500/40">
+              🚩 单元 A (整天)：兵马俑 ➔ 丽山园【已预约好✅】
+            </button>
+            <button id="unit-btn-B" data-unit-btn="B" onclick="filterByUnit('B')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition bg-slate-900 text-rose-300 hover:bg-slate-700 border border-rose-500/40">
+              🚩 单元 B (整天)：陕历博【已约好】➔ 大雁塔 ➔ 不夜城
+            </button>
+            <button id="unit-btn-C" data-unit-btn="C" onclick="filterByUnit('C')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition bg-slate-900 text-cyan-300 hover:bg-slate-700 border border-cyan-500/40">
+              🚩 单元 C (整天)：广仁寺【免票】➔ 城西贯通【城墙54元】
+            </button>
+            <button id="unit-btn-D" data-unit-btn="D" onclick="filterByUnit('D')" class="px-3 py-1.5 rounded-xl text-xs font-medium transition bg-slate-900 text-emerald-300 hover:bg-slate-700 border border-emerald-500/40">
+              🚩 单元 D (大半天)：兴庆宫公园【免票免预约】
+            </button>
+            <button id="btn-add-unit" class="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-900 text-slate-400 hover:text-sky-300 hover:bg-slate-800 border border-dashed border-slate-600 transition">
+              ➕ 新建单元
+            </button>
+          </div>
+        </div>
+
+        <!-- 视野快捷聚焦按键 -->
+        <div class="flex items-center gap-1.5 text-xs">
+          <span class="text-slate-400 text-[11px]">视野：</span>
+          <button id="btn-view-macro" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+            全域 (~65km)
+          </button>
+          <button id="btn-view-core" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
+            市区 (~12km)
+          </button>
+          <button id="btn-view-unit-c" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-700 text-cyan-300 transition">
+            单元C特写
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主画板：地图主区与详情侧栏 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      
+      <!-- 地图区域 (8栅格) -->
+      <div class="lg:col-span-8 bg-slate-800/80 border border-slate-700 rounded-2xl p-3 shadow-2xl relative flex flex-col justify-between">
+        <!-- 地图选点模式提示横幅 -->
+        <div id="map-pick-banner" class="hidden mb-2 px-3 py-2 bg-amber-500/20 border border-amber-500/40 rounded-xl flex items-center justify-between text-xs text-amber-300 animate-pulse">
+          <div class="flex items-center gap-2">
+            <span>🎯 <strong>地图选点模式：</strong>请在地图上直接点击目标位置拾取坐标</span>
+          </div>
+          <button id="btn-cancel-pick" type="button" class="px-2 py-0.5 rounded bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px]">
+            取消选点 (ESC)
+          </button>
+        </div>
+        <div id="map-container" class="relative">
+          <div id="map"></div>
+        </div>
+        
+        <!-- 图例栏 -->
+        <div class="mt-3 px-3 py-2 bg-slate-950/70 border border-slate-800 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+          <div class="flex items-center gap-3.5 flex-wrap">
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-sky-500 inline-flex items-center justify-center text-[8px] text-white">🏨</span>宿点：云和夜泊</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-purple-500 inline-flex items-center justify-center text-[8px] text-white">E</span>单元E (家门口慢热)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-amber-500 inline-flex items-center justify-center text-[8px] text-white">A</span>单元A (大秦探秘)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-rose-500 inline-flex items-center justify-center text-[8px] text-white">B</span>单元B (盛唐中轴)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-cyan-500 inline-flex items-center justify-center text-[8px] text-white">C</span>单元C (城西大贯通)</span>
+            <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-full bg-emerald-500 inline-flex items-center justify-center text-[8px] text-white">D</span>单元D (兴庆宫公园)</span>
+          </div>
+          <div class="text-[11px] text-slate-400">
+            💡 点击地图标点查看详细门票、预约方式与长辈免票政策
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：当前选中单元行程卡 & 票务速查 (4栅格) -->
+      <div class="lg:col-span-4 space-y-3 flex flex-col justify-between max-h-[720px] overflow-y-auto pr-1">
+        
+        <!-- 动态检视卡片 -->
+        <div id="info-card" class="bg-slate-800/90 border border-sky-500/40 rounded-2xl p-4 sm:p-5 shadow-xl transition-all">
+          <div class="flex items-center justify-between mb-2">
+            <span id="info-badge" class="px-2 py-0.5 text-xs font-semibold rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">
+              🏨 本次住宿中心
+            </span>
+            <span id="info-meta" class="text-xs text-slate-400 font-mono">基准原点 0km</span>
+          </div>
+          
+          <h3 id="info-title" class="text-lg font-bold text-white tracking-tight">
+            云和夜泊酒店 (西安钟鼓楼南门店)
+          </h3>
+          
+          <p id="info-desc" class="text-xs text-slate-300 mt-2 leading-relaxed">
+            地址：碑林区文艺北路190号。位于城墙东南角外侧生活区，去文昌门、南门步行可达，去小寨、大雁塔地铁直达。
+          </p>
+
+          <!-- 门票与预约核心核验卡 -->
+          <div id="info-ticket-box" class="mt-3 p-3 rounded-xl bg-slate-900/90 border border-slate-700 text-xs leading-relaxed space-y-1.5">
+            <strong class="text-emerald-400 block mb-1 flex items-center justify-between">
+              <span>🎟️ 门票与预约核验结果：</span>
+              <span id="info-ticket-tag" class="ticket-badge bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">核验就绪</span>
+            </strong>
+            <div id="info-ticket-detail" class="text-slate-300 space-y-1">
+              点击下方地点或单元按钮查看票务政策
+            </div>
+          </div>
+
+          <!-- 顺序动线一览 -->
+          <div id="info-sequence" class="mt-2.5 p-3 rounded-xl bg-slate-900/80 border border-slate-700 text-xs leading-relaxed space-y-1">
+            <strong class="text-cyan-400 block mb-1">🧭 游览动线与顺序：</strong>
+            <div id="info-sequence-steps" class="space-y-1 text-slate-300">
+              点击上方单元按钮查看详细连线顺序
+            </div>
+          </div>
+
+          <!-- 晚间活动备忘 -->
+          <div id="info-evening" class="mt-2.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-700 text-xs text-slate-300 leading-relaxed">
+            <strong class="text-amber-400">🌙 晚间活动：</strong>
+            <span id="info-evening-text">回酒店后在文艺路、建设路吃老陕特色小馆，晚饭后在城墙环城公园散步。</span>
+          </div>
+        </div>
+
+        <!-- 顺序地点快捷列表 -->
+        <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 shadow-xl space-y-2.5">
+          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            <span>📌 地点票务速查 (点击居中聚焦)</span>
+            <span class="text-[10px] text-slate-500 font-normal">宿点置顶 · 依游览序排列</span>
+          </h4>
+          
+          <div id="poi-list" class="space-y-1.5 text-xs max-h-[250px] overflow-y-auto pr-1">
+            <!-- 动态由 ui.js 填充 -->
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 模态弹窗系统 (Modals System - Export Ignored) -->
+  <!-- ========================================== -->
+
+  <!-- 1. 新增点位模态窗 (Add POI Modal) -->
+  <div id="modal-add-poi" class="poi-modal export-ignore hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span>➕ 添加旅行点位</span>
+          <span class="text-[11px] font-normal text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/40">支持地图点选 & BYOK地址解析</span>
+        </h3>
+        <button id="btn-close-poi-modal" type="button" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">点位名称 <span class="text-rose-400">*</span></label>
+          <input type="text" id="input-poi-name" name="poi-name" placeholder="例如：大唐芙蓉园 / 兵马俑一号坑" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">所属行程单元 <span class="text-rose-400">*</span></label>
+          <select id="select-poi-unit" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-sky-500">
+            <!-- 由 ui.js 动态填充 -->
+          </select>
+        </div>
+
+        <!-- 智能地址搜索解析 (需配置高德Key) -->
+        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-sky-300 font-semibold flex items-center gap-1">
+              <span>🔍 智能地址解析 (BYOK)</span>
+            </label>
+            <span class="text-[10px] text-slate-500">高德地理编码 Web API</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input type="text" id="input-geocode-query" placeholder="输入国内详细地址或景点名自动定位坐标" class="flex-1 px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-xs">
+            <button id="btn-trigger-geocode" type="button" class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-medium rounded-lg whitespace-nowrap transition">
+              解析定位
+            </button>
+          </div>
+          <div id="geocode-result-msg" class="text-[11px] text-slate-400 hidden"></div>
+        </div>
+
+        <!-- 经纬度坐标 (可手动修改或地图点选) -->
+        <div class="space-y-1.5">
+          <label class="block text-slate-300 font-semibold">经纬度坐标 (GCJ-02) <span class="text-rose-400">*</span></label>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <span class="text-[10px] text-slate-500">纬度 (Latitude)</span>
+              <input type="number" step="0.000001" min="-90" max="90" id="input-poi-lat" placeholder="34.244200" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white font-mono text-xs focus:outline-none focus:border-sky-500">
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500">经度 (Longitude)</span>
+              <input type="number" step="0.000001" min="-180" max="180" id="input-poi-lng" placeholder="108.956500" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white font-mono text-xs focus:outline-none focus:border-sky-500">
+            </div>
+          </div>
+          <button type="button" id="btn-pick-from-map" class="w-full py-1.5 bg-slate-900 hover:bg-slate-700 border border-slate-700 rounded-lg text-sky-400 font-medium flex items-center justify-center gap-1 transition">
+            📍 进入地图十字准星点击拾取坐标
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">门票政策</label>
+            <input type="text" id="input-poi-ticket" placeholder="如：免费 / 120元/人" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">预约规则</label>
+            <input type="text" id="input-poi-reservation" placeholder="如：无需预约 / 提前3天公众号预约" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">长辈优待政策</label>
+            <input type="text" id="input-poi-senior" placeholder="如：65岁以上老人凭身份证免票" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">体能安全阀门与备忘</label>
+            <input type="text" id="input-poi-tips" placeholder="如：设无障碍坡道 / 园区观光车随招随停" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">游玩亮点与详述</label>
+          <textarea id="input-poi-desc" rows="2" placeholder="填写景点历史渊源、看点推荐与游览建议..." class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 border-t border-slate-700/80 pt-3">
+        <button id="btn-cancel-poi" type="button" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold transition">
+          取消
+        </button>
+        <button id="btn-submit-poi" type="button" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg transition">
+          保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 编辑点位模态窗 (Edit POI Modal) -->
+  <div id="modal-edit-poi" class="edit-modal export-ignore hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span>✏️ 编辑点位属性</span>
+        </h3>
+        <button id="btn-close-edit-modal" type="button" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+
+      <input type="hidden" id="input-edit-poi-id">
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">点位名称</label>
+          <input type="text" id="input-edit-poi-name" name="poi-name" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">门票政策</label>
+            <input type="text" id="input-edit-poi-ticket" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">预约规则</label>
+            <input type="text" id="input-edit-poi-reservation" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">长辈优待政策</label>
+            <input type="text" id="input-edit-poi-senior" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">体能安全阀门与备忘</label>
+            <input type="text" id="input-edit-poi-tips" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">游玩亮点与详述</label>
+          <textarea id="input-edit-poi-desc" rows="3" class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 border-t border-slate-700/80 pt-3">
+        <button id="btn-cancel-edit-poi" type="button" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold transition">
+          取消
+        </button>
+        <button id="btn-submit-edit-poi" type="button" class="px-5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow-lg transition">
+          保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 设置与高德 BYOK 模态窗 (Settings & BYOK Modal) -->
+  <div id="modal-settings" class="settings-modal export-ignore hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-lg shadow-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span>⚙️ 设置与 BYOK (Bring Your Own Key)</span>
+        </h3>
+        <button id="btn-close-settings-x" type="button" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3.5 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 bg-slate-900/90 border border-slate-700/80 rounded-xl space-y-2">
+          <div class="text-amber-300 font-bold flex items-center gap-1.5">
+            <span>🛡️ 零配置纯净运行保证 (Zero-Key Fallback)</span>
+          </div>
+          <p class="text-slate-300 text-[11px] leading-relaxed">
+            本规划器无需配置任何 Key 即可享有 100% 完整核心功能（高德路网免费底图、地图十字准星点击拾取点位、顺序拓扑连线、本地自动持久化、JSON与长图导出）。
+          </p>
+          <p class="text-slate-400 text-[11px] leading-relaxed">
+            若您需要开启<strong>真实道路级别步行/驾车路网折线</strong>以及<strong>在线中文地址直接解析坐标</strong>，可在此填入个人高德开放平台 Web 服务 API Key。Key 仅保存在您本地浏览器的 localStorage 中，绝不向第三方泄露。
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-slate-200 font-semibold mb-1">
+            高德 Web 服务 API Key (amap_web_service_key)
+          </label>
+          <input type="text" id="input-amap-key" name="amapApiKey" placeholder="输入高德开放平台 Web 服务 API Key (非 JS API Key)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white font-mono text-xs focus:outline-none focus:border-sky-500">
+          <div class="mt-1 flex items-center justify-between text-[11px] text-slate-500">
+            <span>获取地址：lbs.amap.com (控制台 ➔ 应用管理 ➔ Web服务)</span>
+            <span id="settings-key-status" class="font-semibold text-emerald-400"></span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-slate-200 font-semibold mb-1">拓扑连线与路网规划模式</label>
+          <select id="select-routing-mode" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-sky-500">
+            <option value="direct">直连拓扑连线 (Zero-Key 默认·瞬时连线·带方向箭头)</option>
+            <option value="walking">高德真实步行路网连线 (需配置 Web 服务 Key)</option>
+            <option value="driving">高德真实驾车路网连线 (需配置 Web 服务 Key)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between border-t border-slate-700/80 pt-3">
+        <button id="btn-clear-settings" type="button" class="px-3 py-1.5 bg-rose-950/50 hover:bg-rose-900/70 border border-rose-800 text-rose-300 rounded-xl text-xs font-semibold transition">
+          清除 Key
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btn-close-settings" type="button" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold transition">
+            关闭
+          </button>
+          <button id="btn-save-settings" type="button" class="px-5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow-lg transition">
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 新建空间单元模态窗 (Add Unit Modal) -->
+  <div id="modal-add-unit" class="unit-modal export-ignore hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-700/80 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <span>🚩 新建空间出行单元</span>
+        </h3>
+        <button id="btn-close-unit-modal" type="button" class="text-slate-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">单元代号 (如 F / G / DAY6) <span class="text-rose-400">*</span></label>
+          <input type="text" id="input-unit-id" placeholder="F" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white uppercase font-mono focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">单元主题名称 <span class="text-rose-400">*</span></label>
+          <input type="text" id="input-unit-name" placeholder="例如：西线寻古：乾陵 ➔ 法门寺" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">徽章显示文本</label>
+          <input type="text" id="input-unit-badge" placeholder="例如：🚩 单元 F (远郊探秘)" class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white focus:outline-none focus:border-sky-500">
+        </div>
+
+        <div class="flex items-center gap-3">
+          <label class="text-slate-300 font-semibold">单元专属主题色：</label>
+          <input type="color" id="input-unit-color" value="#06b6d4" class="w-10 h-8 rounded border border-slate-700 bg-slate-900 cursor-pointer">
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">单元概况与游览建议</label>
+          <textarea id="input-unit-desc" rows="2" placeholder="填写该出行单元的整体定位、交通方式与游玩特色..." class="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-white focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 border-t border-slate-700/80 pt-3">
+        <button id="btn-cancel-add-unit" type="button" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold transition">
+          取消
+        </button>
+        <button id="btn-submit-add-unit" type="button" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg transition">
+          创建单元
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 原生 ES 模块启动入口 -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

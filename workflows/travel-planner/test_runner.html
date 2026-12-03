@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Map Travel Planner Automated Test Suite (M1 + M2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 p-8 font-mono">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <div class="border-b border-slate-800 pb-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-bold text-white">🧪 Map Travel Planner Test Suite</h1>
+        <p class="text-xs text-slate-400 mt-1">Milestone 1 (Core Engine) & Milestone 2 (Topological Routing & Inspection Cards)</p>
+      </div>
+      <div id="status-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-400">
+        Running tests...
+      </div>
+    </div>
+
+    <div id="summary-card" class="bg-slate-800/80 border border-slate-700 p-4 rounded-xl flex items-center gap-6">
+      <div><span class="text-slate-400 text-xs">Total Tests:</span> <strong id="total-count" class="text-white text-lg">-</strong></div>
+      <div><span class="text-slate-400 text-xs">Passed:</span> <strong id="passed-count" class="text-emerald-400 text-lg">-</strong></div>
+      <div><span class="text-slate-400 text-xs">Failed:</span> <strong id="failed-count" class="text-rose-400 text-lg">-</strong></div>
+    </div>
+
+    <!-- Milestone 1 Results -->
+    <div class="space-y-2">
+      <h3 class="text-sm font-bold text-sky-400 border-b border-slate-800 pb-1">Tier 1: Core Engine & Coordinate Engine (M1)</h3>
+      <div class="space-y-1.5" id="results-list-m1"></div>
+    </div>
+
+    <!-- Milestone 2 Results -->
+    <div class="space-y-2 pt-4">
+      <h3 class="text-sm font-bold text-purple-400 border-b border-slate-800 pb-1">Tier 2: Modular Spatial Units, Routing & Inspection Cards (M2)</h3>
+      <div class="space-y-1.5" id="results-list-m2"></div>
+    </div>
+
+    <!-- Milestone 3 & 4 Results -->
+    <div class="space-y-2 pt-4">
+      <h3 class="text-sm font-bold text-emerald-400 border-b border-slate-800 pb-1">Tier 3 & 4: In-Browser Planner, Persistence, BYOK & Multi-Format Exports (M3 & M4)</h3>
+      <div class="space-y-1.5" id="results-list-m3m4"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { runTests as runM1Tests } from './tests/test_m1_core.js';
+    import { runM2Tests } from './tests/test_m2_core.js';
+    import { runM3M4Tests } from './tests/test_m3_m4_core.js';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const res1 = runM1Tests();
+      const res2 = runM2Tests();
+      const res3 = runM3M4Tests();
+
+      const total = res1.total + res2.total + res3.total;
+      const passed = res1.passed + res2.passed + res3.passed;
+      const failed = res1.failed + res2.failed + res3.failed;
+
+      document.getElementById('total-count').textContent = total;
+      document.getElementById('passed-count').textContent = passed;
+      document.getElementById('failed-count').textContent = failed;
+
+      const badge = document.getElementById('status-badge');
+      if (failed === 0) {
+        badge.textContent = `ALL ${total} TESTS PASSED ✅`;
+        badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40';
+      } else {
+        badge.textContent = `${failed} TESTS FAILED ❌`;
+        badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40';
+      }
+
+      function populateList(containerId, results) {
+        const list = document.getElementById(containerId);
+        results.forEach(r => {
+          const div = document.createElement('div');
+          div.className = `p-2.5 rounded-lg border text-xs flex items-center justify-between ${
+            r.pass ? 'bg-slate-800/50 border-emerald-500/20 text-slate-200' : 'bg-rose-950/40 border-rose-500/40 text-rose-200 font-bold'
+          }`;
+          div.innerHTML = `
+            <span>${r.pass ? '✅' : '❌'} ${r.message}</span>
+            <span class="text-[10px] uppercase tracking-wider font-bold ${r.pass ? 'text-emerald-400' : 'text-rose-400'}">${r.pass ? 'PASS' : 'FAIL'}</span>
+          `;
+          list.appendChild(div);
+        });
+      }
+
+      populateList('results-list-m1', res1.results);
+      populateList('results-list-m2', res2.results);
+      populateList('results-list-m3m4', res3.results);
+    });
+  </script>
+</body>
+</html>
