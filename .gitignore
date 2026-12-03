@@ -23,3 +23,13 @@ logs/
 .DS_Store
 .vscode/
 .idea/
+
+# Spike 临时缓存
+.uvcache/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/
+.tmp/
+.pytest_cache/
